@@ -560,7 +560,7 @@ export function NotificationsPrototypeShell({
                           onClick={() => { open(n); setDrawerOpen(false); }}
                           className={cn(
                             "flex w-full gap-3 rounded-md border p-3 text-left hover:bg-accent",
-                            !n.read ? "border-l-4 border-l-amber-500" : "opacity-60"
+                            !n.read ? "border-amber-300 bg-amber-50 dark:border-amber-700 dark:bg-amber-950/30" : "opacity-60"
                           )}
                         >
                           <KindIcon icon={n.icon} className="mt-0.5 text-amber-600" />
