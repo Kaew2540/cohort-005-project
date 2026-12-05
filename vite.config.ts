@@ -5,4 +5,6 @@ import tsconfigPaths from "vite-tsconfig-paths";
 
 export default defineConfig({
   plugins: [tailwindcss(), reactRouter(), tsconfigPaths()],
+  // Spike for issue #29: let a phone reach the dev server through a Cloudflare quick tunnel.
+  server: { allowedHosts: [".trycloudflare.com"] },
 });
