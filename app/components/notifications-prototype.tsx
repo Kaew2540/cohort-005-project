@@ -29,6 +29,12 @@ import {
   usePrototypeVariant,
   type PrototypeVariant,
 } from "~/components/prototype-switcher";
+import {
+  BellPushBanner,
+  PushPermissionPrototype,
+  SettingsPushCard,
+  SidebarPushNudge,
+} from "~/components/push-permission-prototype";
 
 // ─── Variants ────────────────────────────────────────────────────────────────
 
@@ -363,7 +369,8 @@ export function NotificationsPrototypeShell({
   users: { id: number; name: string; role: string; avatarUrl: string | null }[];
   courses: ShellCourse[];
 }) {
-  const variant = usePrototypeVariant(VARIANTS);
+  // prototype/push-permission: the bell (variant A of #27) is the chosen design; ?variant= now drives #28.
+  const variant = "A" as string;
   const location = useLocation();
   const navigate = useNavigate();
   const [mounted, setMounted] = useState(false);
@@ -448,10 +455,15 @@ export function NotificationsPrototypeShell({
 
   // ── Variant-specific slots ──
   let headerSlot: React.ReactNode = null;
-  let navSlot: React.ReactNode = null;
+  let navSlot: React.ReactNode = show ? <SidebarPushNudge /> : null;
   let navBadges: Record<string, number> = {};
   let floating: React.ReactNode = null;
-  let main: React.ReactNode = <Outlet />;
+  let main: React.ReactNode = (
+    <>
+      <SettingsPushCard />
+      <Outlet />
+    </>
+  );
 
   if (show && variant === "A") {
     headerSlot = (
@@ -463,6 +475,7 @@ export function NotificationsPrototypeShell({
         avatars={avatars}
         onOpen={open}
         onMarkAllRead={() => markRead(() => true)}
+        topSlot={<BellPushBanner />}
       />
     );
   }
@@ -595,7 +608,7 @@ export function NotificationsPrototypeShell({
   const queued = (pending[sk] ?? []).length;
 
   return (
-    <>
+    <PushPermissionPrototype role={currentUser?.role ?? null} isTeamAdmin={isTeamAdmin} userId={currentUser?.id ?? null}>
       <Sidebar
         currentUser={currentUser}
         recentCourses={recentCourses}
@@ -606,34 +619,7 @@ export function NotificationsPrototypeShell({
       />
       <main className="flex-1 overflow-y-auto">{main}</main>
       {floating}
-      <PrototypeSwitcher variants={VARIANTS} current={variant}>
-        {!currentUser ? (
-          <div className="text-white/70">เลือกผู้ใช้ใน DevUI ก่อน</div>
-        ) : (
-          <div className="space-y-1.5">
-            <div className="flex flex-wrap gap-x-4 text-white/80">
-              <span>ยังไม่อ่าน: <b className="text-white">{unread}</b> / {items.length}</span>
-              <span>อ่านแล้วเมื่อ: {v.readRule}</span>
-            </div>
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="text-white/70">ของใหม่ขึ้นเมื่อ</span>
-              <select value={arrival} onChange={(e) => setArrival(e.target.value as ArrivalMode)} className="rounded bg-white/10 px-1.5 py-1">
-                <option value="instant">ทันที</option>
-                <option value="minute">ราว 1 นาที (ย่อเหลือ 8 วิ)</option>
-                <option value="nav">ตอนเปลี่ยนหน้า</option>
-              </select>
-              <label className="flex items-center gap-1 text-white/80">
-                <input type="checkbox" checked={toastOnArrival} onChange={(e) => setToastOnArrival(e.target.checked)} /> Toast ตอนมาถึง
-              </label>
-              <button onClick={simulate} className="rounded bg-fuchsia-500 px-2 py-1 font-semibold hover:bg-fuchsia-400">+ จำลอง Notification ใหม่</button>
-              {queued > 0 && <span className="text-amber-300">รอขึ้นตอนเปลี่ยนหน้า: {queued}</span>}
-              <button onClick={() => update(() => [])} className="rounded px-2 py-1 hover:bg-white/10">ล้าง (ดูหน้าว่าง)</button>
-              <button onClick={() => update(() => buildMock(currentUser, isTeamAdmin, names, courses, teacher))} className="rounded px-2 py-1 hover:bg-white/10">รีเซ็ต</button>
-            </div>
-          </div>
-        )}
-      </PrototypeSwitcher>
-    </>
+    </PushPermissionPrototype>
   );
 }
 
@@ -747,7 +733,9 @@ function BellPopover({
   avatars,
   onOpen,
   onMarkAllRead,
+  topSlot,
 }: {
+  topSlot?: React.ReactNode;
   items: Notif[];
   unread: number;
   open: boolean;
@@ -843,6 +831,7 @@ function BellPopover({
             ))}
           </div>
 
+          {topSlot}
           <div className="max-h-[min(30rem,calc(100vh-8rem))] overflow-y-auto overscroll-contain [scrollbar-width:thin]">
             {list.length === 0 ? (
               <div className="flex flex-col items-center px-6 py-12 text-center">
