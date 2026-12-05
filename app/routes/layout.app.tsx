@@ -199,7 +199,12 @@ export async function loader({ request }: Route.LoaderArgs) {
     : [];
 
   return {
-    users: users.map((u) => ({ id: u.id, name: u.name, role: u.role })),
+    users: users.map((u) => ({
+      id: u.id,
+      name: u.name,
+      role: u.role,
+      avatarUrl: u.avatarUrl ?? null,
+    })),
     currentUser: currentUser
       ? {
           id: currentUser.id,

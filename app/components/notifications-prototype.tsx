@@ -23,6 +23,7 @@ import {
 import { cn } from "~/lib/utils";
 import { UserRole } from "~/db/schema";
 import { Sidebar } from "~/components/sidebar";
+import { UserAvatar } from "~/components/user-avatar";
 import {
   PrototypeSwitcher,
   usePrototypeVariant,
@@ -72,6 +73,8 @@ interface Notif {
   createdAt: number;
   read: boolean;
   push: boolean;
+  /** The person behind it, when there is one; system Notifications from Cadence have none. */
+  actor?: string;
 }
 
 interface ShellUser {
@@ -104,7 +107,8 @@ function buildMock(
   user: ShellUser,
   isTeamAdmin: boolean,
   names: string[],
-  courses: ShellCourse[]
+  courses: ShellCourse[],
+  teacher = "Sarah Chen"
 ): Notif[] {
   const now = Date.now();
   const c = (i: number) => courses[i % Math.max(courses.length, 1)] ?? { title: "React Fundamentals", slug: "react-fundamentals" };
@@ -115,14 +119,14 @@ function buildMock(
     out.push(
       {
         kind: "arrived", icon: "reply", push: true, read: false,
-        title: `Your instructor answered your question in ${c(0).title}`,
+        title: `${teacher} answered your question in ${c(0).title}`,
         detail: `"Good question — useEffect runs after paint, so…"`,
         link: `/courses/${c(0).slug}`, place: `/courses/${c(0).slug}`,
         createdAt: now - 4 * MIN,
       },
       {
         kind: "new", icon: "lessons", push: false, read: false,
-        title: `3 new lessons in ${c(1).title}`,
+        title: `${teacher} added 3 new lessons to ${c(1).title}`,
         detail: "Custom hooks · Context in depth · Testing hooks",
         link: `/courses/${c(1).slug}`, place: `/courses/${c(1).slug}`,
         createdAt: now - 2 * 60 * MIN,
@@ -251,14 +255,19 @@ function buildMock(
 
   return out
     .sort((a, b) => b.createdAt - a.createdAt)
-    .map((n) => ({ ...n, id: nid() }));
+    .map((n) => ({ ...n, id: nid(), actor: actorOf(n.title, [teacher, ...names]) }));
+}
+
+function actorOf(title: string, people: string[]) {
+  return people.find((p) => title.startsWith(p + " "));
 }
 
 function simulated(
   user: ShellUser,
   isTeamAdmin: boolean,
   names: string[],
-  courses: ShellCourse[]
+  courses: ShellCourse[],
+  teacher = "Sarah Chen"
 ): Omit<Notif, "id" | "createdAt" | "read"> {
   const who = names[Math.floor(Math.random() * Math.max(names.length, 1))] ?? "Alex Kim";
   const course = courses[Math.floor(Math.random() * Math.max(courses.length, 1))] ?? { title: "React Fundamentals", slug: "react-fundamentals" };
@@ -285,7 +294,7 @@ function simulated(
     };
   return {
     kind: "arrived", icon: "reply", push: true,
-    title: `Your instructor answered your question in ${course.title}`,
+    title: `${teacher} answered your question in ${course.title}`,
     detail: `"Yes — that's exactly right."`,
     link: `/courses/${course.slug}`, place: `/courses/${course.slug}`,
   };
@@ -351,7 +360,7 @@ export function NotificationsPrototypeShell({
   currentUser: ShellUser | null;
   recentCourses: RecentCourse[];
   isTeamAdmin: boolean;
-  users: { id: number; name: string; role: string }[];
+  users: { id: number; name: string; role: string; avatarUrl: string | null }[];
   courses: ShellCourse[];
 }) {
   const variant = usePrototypeVariant(VARIANTS);
@@ -375,10 +384,12 @@ export function NotificationsPrototypeShell({
   const uid = currentUser?.id ?? -1;
   const sk = `${variant}:${uid}`;
   const names = users.filter((u) => u.id !== uid).map((u) => u.name);
+  const teacher = users.find((u) => u.role === UserRole.Instructor && u.id !== uid)?.name ?? "Sarah Chen";
+  const avatars: Record<string, string | null> = Object.fromEntries(users.map((u) => [u.name, u.avatarUrl]));
 
   useEffect(() => {
     if (!currentUser || store[sk]) return;
-    setStore((s) => ({ ...s, [sk]: buildMock(currentUser, isTeamAdmin, names, courses) }));
+    setStore((s) => ({ ...s, [sk]: buildMock(currentUser, isTeamAdmin, names, courses, teacher) }));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sk]);
 
@@ -399,7 +410,8 @@ export function NotificationsPrototypeShell({
 
   function simulate() {
     if (!currentUser) return;
-    const n: Notif = { ...simulated(currentUser, isTeamAdmin, names, courses), id: nid(), createdAt: Date.now(), read: false };
+    const base = simulated(currentUser, isTeamAdmin, names, courses, teacher);
+    const n: Notif = { ...base, id: nid(), createdAt: Date.now(), read: false, actor: actorOf(base.title, [teacher, ...names]) };
     const key = sk;
     if (arrival === "instant") deliver(key, [n]);
     if (arrival === "minute") setTimeout(() => deliver(key, [{ ...n, createdAt: Date.now() }]), 8000);
@@ -443,57 +455,15 @@ export function NotificationsPrototypeShell({
 
   if (show && variant === "A") {
     headerSlot = (
-      <div className="relative ml-auto">
-        <button
-          onClick={() => setPopoverOpen((o) => !o)}
-          className="relative rounded-md p-1.5 text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
-          title="Notifications"
-        >
-          <Bell className="size-5" />
-          {unread > 0 && (
-            <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-red-500 px-1 text-[10px] font-bold text-white">
-              {unread > 9 ? "9+" : unread}
-            </span>
-          )}
-        </button>
-        {popoverOpen && (
-          <div className="absolute left-0 top-10 z-50 w-96 overflow-hidden rounded-lg border bg-popover text-popover-foreground shadow-xl">
-            <div className="flex items-center justify-between border-b px-4 py-2.5">
-              <span className="text-sm font-semibold">Notifications</span>
-              {unread > 0 && (
-                <button onClick={() => markRead(() => true)} className="flex items-center gap-1 text-xs text-primary hover:underline">
-                  <CheckCheck className="size-3.5" /> Mark all as read
-                </button>
-              )}
-            </div>
-            <div className="max-h-[28rem] overflow-y-auto">
-              {items.length === 0 ? (
-                <EmptyState compact />
-              ) : (
-                items.map((n) => (
-                  <button
-                    key={n.id}
-                    onClick={() => open(n)}
-                    className={cn(
-                      "flex w-full gap-3 border-b px-4 py-3 text-left last:border-b-0 hover:bg-accent",
-                      !n.read && "bg-primary/5"
-                    )}
-                  >
-                    <span className="mt-1.5 size-2 shrink-0 rounded-full" style={{ background: n.read ? "transparent" : "var(--color-primary, #3b82f6)" }} />
-                    <div className="min-w-0 flex-1">
-                      <div className={cn("text-sm", !n.read ? "font-semibold" : "text-muted-foreground")}>{n.title}</div>
-                      {n.detail && <div className="mt-0.5 truncate text-xs text-muted-foreground">{n.detail}</div>}
-                      <div className="mt-1 flex items-center gap-2 text-xs text-muted-foreground">
-                        {ago(n.createdAt)} <PushTag n={n} />
-                      </div>
-                    </div>
-                  </button>
-                ))
-              )}
-            </div>
-          </div>
-        )}
-      </div>
+      <BellPopover
+        items={items}
+        unread={unread}
+        open={popoverOpen}
+        setOpen={setPopoverOpen}
+        avatars={avatars}
+        onOpen={open}
+        onMarkAllRead={() => markRead(() => true)}
+      />
     );
   }
 
@@ -658,7 +628,7 @@ export function NotificationsPrototypeShell({
               <button onClick={simulate} className="rounded bg-fuchsia-500 px-2 py-1 font-semibold hover:bg-fuchsia-400">+ จำลอง Notification ใหม่</button>
               {queued > 0 && <span className="text-amber-300">รอขึ้นตอนเปลี่ยนหน้า: {queued}</span>}
               <button onClick={() => update(() => [])} className="rounded px-2 py-1 hover:bg-white/10">ล้าง (ดูหน้าว่าง)</button>
-              <button onClick={() => update(() => buildMock(currentUser, isTeamAdmin, names, courses))} className="rounded px-2 py-1 hover:bg-white/10">รีเซ็ต</button>
+              <button onClick={() => update(() => buildMock(currentUser, isTeamAdmin, names, courses, teacher))} className="rounded px-2 py-1 hover:bg-white/10">รีเซ็ต</button>
             </div>
           </div>
         )}
@@ -716,3 +686,220 @@ function InboxPage({ items, newIds, onOpen }: { items: Notif[]; newIds: Set<stri
   );
 }
 
+
+// ─── Variant A: bell + popover ───────────────────────────────────────────────
+
+const ICON_TONE: Record<Icon, string> = {
+  question: "bg-sky-500",
+  reply: "bg-emerald-500",
+  refund: "bg-amber-500",
+  seat: "bg-violet-500",
+  lessons: "bg-rose-500",
+  reminder: "bg-zinc-500",
+};
+
+function NotifAvatar({ n, avatars }: { n: Notif; avatars: Record<string, string | null> }) {
+  return (
+    <div className="relative shrink-0">
+      {n.actor ? (
+        <UserAvatar
+          name={n.actor}
+          avatarUrl={avatars[n.actor] ?? null}
+          className="size-10 bg-muted"
+        />
+      ) : (
+        <div
+          className="flex size-10 items-center justify-center rounded-full bg-foreground text-sm font-bold text-background"
+          aria-label="Cadence"
+        >
+          C
+        </div>
+      )}
+      <span
+        className={cn(
+          "absolute -bottom-0.5 -right-0.5 flex size-[18px] items-center justify-center rounded-full text-white ring-2 ring-popover",
+          ICON_TONE[n.icon]
+        )}
+      >
+        <KindIcon icon={n.icon} className="size-2.5" />
+      </span>
+    </div>
+  );
+}
+
+function NotifText({ n }: { n: Notif }) {
+  const rest = n.actor ? n.title.slice(n.actor.length) : n.title;
+  return (
+    <p className={cn("text-[13.5px] leading-snug", n.read ? "text-muted-foreground" : "text-foreground/85")}>
+      {n.actor && (
+        <span className={cn(n.read ? "font-medium" : "font-semibold text-foreground")}>{n.actor}</span>
+      )}
+      {rest}
+    </p>
+  );
+}
+
+function BellPopover({
+  items,
+  unread,
+  open,
+  setOpen,
+  avatars,
+  onOpen,
+  onMarkAllRead,
+}: {
+  items: Notif[];
+  unread: number;
+  open: boolean;
+  setOpen: (open: boolean | ((o: boolean) => boolean)) => void;
+  avatars: Record<string, string | null>;
+  onOpen: (n: Notif) => void;
+  onMarkAllRead: () => void;
+}) {
+  const [tab, setTab] = useState<"all" | "unread">("all");
+  const rootRef = useRef<HTMLDivElement>(null);
+  const buttonRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    function onPointer(e: MouseEvent) {
+      if (!rootRef.current?.contains(e.target as Node)) setOpen(false);
+    }
+    function onKey(e: KeyboardEvent) {
+      if (e.key === "Escape") {
+        setOpen(false);
+        buttonRef.current?.focus();
+      }
+    }
+    document.addEventListener("mousedown", onPointer);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onPointer);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [open, setOpen]);
+
+  const list = tab === "all" ? items : items.filter((n) => !n.read);
+  const dayStart = new Date().setHours(0, 0, 0, 0);
+  const groups: [string, Notif[]][] = [
+    ["Today", list.filter((n) => n.createdAt >= dayStart)],
+    ["Earlier", list.filter((n) => n.createdAt < dayStart)],
+  ];
+
+  return (
+    <div ref={rootRef} className="relative ml-auto">
+      <button
+        ref={buttonRef}
+        onClick={() => setOpen((o) => !o)}
+        aria-label={unread > 0 ? `Notifications, ${unread} unread` : "Notifications"}
+        aria-expanded={open}
+        aria-haspopup="dialog"
+        className={cn(
+          "relative flex size-8 items-center justify-center rounded-md text-sidebar-foreground/70 transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+          open && "bg-sidebar-accent text-sidebar-accent-foreground"
+        )}
+      >
+        <Bell className="size-[18px]" />
+        {unread > 0 && (
+          <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-red-500 px-1 text-[10px] font-semibold tabular-nums leading-none text-white ring-2 ring-sidebar">
+            {unread > 9 ? "9+" : unread}
+          </span>
+        )}
+      </button>
+
+      {open && (
+        <div
+          role="dialog"
+          aria-label="Notifications"
+          className="absolute left-0 top-11 z-50 flex w-[23rem] origin-top-left flex-col overflow-hidden rounded-xl border bg-popover text-popover-foreground shadow-[0_16px_40px_-12px_rgb(0_0_0/0.22),0_2px_6px_-2px_rgb(0_0_0/0.08)] animate-in fade-in-0 zoom-in-95 slide-in-from-top-1 duration-150 ease-out"
+        >
+          <div className="flex items-center justify-between px-4 pb-2 pt-3.5">
+            <h2 className="text-[15px] font-semibold">Notifications</h2>
+            <button
+              onClick={onMarkAllRead}
+              disabled={unread === 0}
+              className="inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-xs font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground disabled:pointer-events-none disabled:opacity-40"
+            >
+              <CheckCheck className="size-3.5" />
+              Mark all as read
+            </button>
+          </div>
+
+          <div className="flex gap-1 border-b px-3 pb-2.5" role="tablist">
+            {(["all", "unread"] as const).map((t) => (
+              <button
+                key={t}
+                role="tab"
+                aria-selected={tab === t}
+                onClick={() => setTab(t)}
+                className={cn(
+                  "rounded-full px-3 py-1 text-xs font-medium transition-colors",
+                  tab === t ? "bg-foreground text-background" : "text-muted-foreground hover:bg-accent hover:text-foreground"
+                )}
+              >
+                {t === "all" ? "All" : "Unread"}
+                {t === "unread" && unread > 0 && <span className="ml-1 tabular-nums opacity-70">{unread}</span>}
+              </button>
+            ))}
+          </div>
+
+          <div className="max-h-[min(30rem,calc(100vh-8rem))] overflow-y-auto overscroll-contain [scrollbar-width:thin]">
+            {list.length === 0 ? (
+              <div className="flex flex-col items-center px-6 py-12 text-center">
+                <div className="flex size-12 items-center justify-center rounded-full bg-muted">
+                  <Bell className="size-5 text-muted-foreground" />
+                </div>
+                <p className="mt-3 text-sm font-medium">
+                  {tab === "unread" ? "No unread Notifications" : "You're all caught up"}
+                </p>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  Replies, refund updates and new lessons will show up here.
+                </p>
+              </div>
+            ) : (
+              groups.map(([label, g]) =>
+                g.length === 0 ? null : (
+                  <section key={label} className="pb-1">
+                    <h3 className="px-4 pb-1 pt-3 text-xs font-medium text-muted-foreground">{label}</h3>
+                    <ul className="px-1.5">
+                      {g.map((n) => (
+                        <li key={n.id}>
+                          <button
+                            onClick={() => onOpen(n)}
+                            className="flex w-full items-start gap-3 rounded-lg px-2.5 py-2.5 text-left transition-colors hover:bg-accent focus-visible:bg-accent focus-visible:outline-none"
+                          >
+                            <NotifAvatar n={n} avatars={avatars} />
+                            <div className="min-w-0 flex-1">
+                              <NotifText n={n} />
+                              {n.detail && (
+                                <p className="mt-1 line-clamp-1 text-[13px] text-muted-foreground">{n.detail}</p>
+                              )}
+                              <p className="mt-1 flex items-center gap-1.5 text-xs tabular-nums text-muted-foreground">
+                                {ago(n.createdAt)}
+                                {n.push && (
+                                  <>
+                                    <span aria-hidden>·</span>
+                                    <Smartphone className="size-3" />
+                                    Sent to phone
+                                  </>
+                                )}
+                              </p>
+                            </div>
+                            <span
+                              className={cn("mt-1.5 size-2 shrink-0 rounded-full", n.read ? "invisible" : "bg-sky-500")}
+                              aria-label={n.read ? undefined : "Unread"}
+                            />
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  </section>
+                )
+              )
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
