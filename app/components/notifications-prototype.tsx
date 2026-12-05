@@ -360,9 +360,10 @@ export function NotificationsPrototypeShell({
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
 
-  // In-memory store, keyed by user so the DevUI user switch gives a fresh role-appropriate list.
-  const [store, setStore] = useState<Record<number, Notif[]>>({});
-  const [pending, setPending] = useState<Record<number, Notif[]>>({});
+  // In-memory store, keyed by variant + user: the DevUI user switch gives a fresh role-appropriate
+  // list, and each variant keeps its own read state so unread can be compared side by side.
+  const [store, setStore] = useState<Record<string, Notif[]>>({});
+  const [pending, setPending] = useState<Record<string, Notif[]>>({});
   const [arrival, setArrival] = useState<ArrivalMode>("instant");
   const [toastOnArrival, setToastOnArrival] = useState(true);
 
@@ -372,25 +373,26 @@ export function NotificationsPrototypeShell({
   const [drawerOpen, setDrawerOpen] = useState(false); // C
 
   const uid = currentUser?.id ?? -1;
+  const sk = `${variant}:${uid}`;
   const names = users.filter((u) => u.id !== uid).map((u) => u.name);
 
   useEffect(() => {
-    if (!currentUser || store[currentUser.id]) return;
-    setStore((s) => ({ ...s, [currentUser.id]: buildMock(currentUser, isTeamAdmin, names, courses) }));
+    if (!currentUser || store[sk]) return;
+    setStore((s) => ({ ...s, [sk]: buildMock(currentUser, isTeamAdmin, names, courses) }));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [currentUser?.id]);
+  }, [sk]);
 
-  const items = store[uid] ?? [];
+  const items = store[sk] ?? [];
   const unread = items.filter((n) => !n.read).length;
 
   const update = (fn: (list: Notif[]) => Notif[]) =>
-    setStore((s) => ({ ...s, [uid]: fn(s[uid] ?? []) }));
+    setStore((s) => ({ ...s, [sk]: fn(s[sk] ?? []) }));
   const markRead = (pred: (n: Notif) => boolean) =>
     update((l) => l.map((n) => (pred(n) ? { ...n, read: true } : n)));
 
-  function deliver(userId: number, list: Notif[]) {
+  function deliver(key: string, list: Notif[]) {
     if (list.length === 0) return;
-    setStore((s) => ({ ...s, [userId]: [...list, ...(s[userId] ?? [])] }));
+    setStore((s) => ({ ...s, [key]: [...list, ...(s[key] ?? [])] }));
     if (toastOnArrival)
       list.forEach((n) => toast(n.title, { description: "PROTOTYPE: ใช้ Toast เป็นสัญญาณว่ามีของใหม่ ตัว Notification อยู่ในรายการ" }));
   }
@@ -398,10 +400,10 @@ export function NotificationsPrototypeShell({
   function simulate() {
     if (!currentUser) return;
     const n: Notif = { ...simulated(currentUser, isTeamAdmin, names, courses), id: nid(), createdAt: Date.now(), read: false };
-    const userId = currentUser.id;
-    if (arrival === "instant") deliver(userId, [n]);
-    if (arrival === "minute") setTimeout(() => deliver(userId, [{ ...n, createdAt: Date.now() }]), 8000);
-    if (arrival === "nav") setPending((p) => ({ ...p, [userId]: [n, ...(p[userId] ?? [])] }));
+    const key = sk;
+    if (arrival === "instant") deliver(key, [n]);
+    if (arrival === "minute") setTimeout(() => deliver(key, [{ ...n, createdAt: Date.now() }]), 8000);
+    if (arrival === "nav") setPending((p) => ({ ...p, [key]: [n, ...(p[key] ?? [])] }));
   }
 
   // Page change: flush "on next page" arrivals, close transient surfaces, apply D's read rule.
@@ -409,10 +411,10 @@ export function NotificationsPrototypeShell({
   useEffect(() => {
     if (lastPath.current === location.pathname) return;
     lastPath.current = location.pathname;
-    const queued = pending[uid] ?? [];
+    const queued = pending[sk] ?? [];
     if (queued.length) {
-      setPending((p) => ({ ...p, [uid]: [] }));
-      deliver(uid, queued.map((n) => ({ ...n, createdAt: Date.now() })));
+      setPending((p) => ({ ...p, [sk]: [] }));
+      deliver(sk, queued.map((n) => ({ ...n, createdAt: Date.now() })));
     }
     setPopoverOpen(false);
     setInboxOpen(false);
@@ -620,7 +622,7 @@ export function NotificationsPrototypeShell({
   }
 
   const v = VARIANTS.find((x) => x.key === variant)!;
-  const queued = (pending[uid] ?? []).length;
+  const queued = (pending[sk] ?? []).length;
 
   return (
     <>
