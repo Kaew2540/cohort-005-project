@@ -1,6 +1,5 @@
-import { Outlet } from "react-router";
 import type { Route } from "./+types/layout.app";
-import { Sidebar } from "~/components/sidebar";
+import { NotificationsPrototypeShell } from "~/components/notifications-prototype";
 import { DevUI } from "~/components/dev-ui";
 import { Toaster } from "sonner";
 import { getCurrentUserId, getDevCountry } from "~/lib/session";
@@ -17,6 +16,7 @@ import {
   teamMembers,
   TeamMemberRole,
   LessonProgressStatus,
+  CourseStatus,
 } from "~/db/schema";
 
 function getAllUsers() {
@@ -213,6 +213,13 @@ export async function loader({ request }: Route.LoaderArgs) {
     countryTierInfo,
     countries: COUNTRIES,
     isTeamAdmin: currentUserId ? isTeamAdmin(currentUserId) : false,
+    // PROTOTYPE: course titles/slugs for mock Notifications
+    prototypeCourses: db
+      .select({ title: courses.title, slug: courses.slug })
+      .from(courses)
+      .where(eq(courses.status, CourseStatus.Published))
+      .limit(4)
+      .all(),
   };
 }
 
@@ -225,18 +232,19 @@ export default function AppLayout({ loaderData }: Route.ComponentProps) {
     countryTierInfo,
     countries,
     isTeamAdmin: userIsTeamAdmin,
+    prototypeCourses,
   } = loaderData;
 
   return (
     <div className="flex h-screen overflow-hidden">
-      <Sidebar
+      {/* PROTOTYPE: Notifications UI variants (?variant=A|B|C|D) */}
+      <NotificationsPrototypeShell
         currentUser={currentUser}
         recentCourses={recentCourses}
         isTeamAdmin={userIsTeamAdmin}
+        users={users}
+        courses={prototypeCourses}
       />
-      <main className="flex-1 overflow-y-auto">
-        <Outlet />
-      </main>
       <DevUI
         users={users}
         currentUser={currentUser}

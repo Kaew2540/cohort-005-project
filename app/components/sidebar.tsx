@@ -41,6 +41,19 @@ interface SidebarProps {
   currentUser: CurrentUser | null;
   recentCourses?: RecentCourse[];
   isTeamAdmin?: boolean;
+  // PROTOTYPE slots (notifications-ui branch only)
+  headerSlot?: React.ReactNode;
+  navSlot?: React.ReactNode;
+  navBadges?: Record<string, number>;
+}
+
+function PrototypeBadge({ count }: { count?: number }) {
+  if (!count) return null;
+  return (
+    <span className="ml-auto rounded-full bg-red-500 px-1.5 py-0.5 text-[10px] font-bold leading-none text-white">
+      {count}
+    </span>
+  );
 }
 
 interface NavItem {
@@ -117,6 +130,9 @@ export function Sidebar({
   currentUser,
   recentCourses = [],
   isTeamAdmin = false,
+  headerSlot,
+  navSlot,
+  navBadges = {},
 }: SidebarProps) {
   const currentUserRole = currentUser?.role ?? null;
   const [isDark, setIsDark] = useState(false);
@@ -140,6 +156,7 @@ export function Sidebar({
         <NavLink to="/" className="text-lg font-bold tracking-tight">
           Cadence
         </NavLink>
+        {headerSlot}
       </div>
 
       <nav className="flex-1 space-y-1 p-3">
@@ -160,6 +177,7 @@ export function Sidebar({
             >
               {item.icon}
               {item.label}
+              <PrototypeBadge count={navBadges[item.to]} />
             </NavLink>
           ))}
         {isTeamAdmin && (
@@ -176,8 +194,10 @@ export function Sidebar({
           >
             <UsersRound className="size-4" />
             Team
+            <PrototypeBadge count={navBadges["/team"]} />
           </NavLink>
         )}
+        {navSlot}
       </nav>
 
       {recentCourses.length > 0 && (
@@ -199,8 +219,11 @@ export function Sidebar({
                   )
                 }
               >
-                <div className="truncate text-sm font-medium">
-                  {course.title}
+                <div className="flex items-center gap-2">
+                  <div className="truncate text-sm font-medium">
+                    {course.title}
+                  </div>
+                  <PrototypeBadge count={navBadges[`/courses/${course.slug}`]} />
                 </div>
                 <div className="mt-1 flex items-center gap-2">
                   <div className="h-1.5 flex-1 rounded-full bg-sidebar-accent">
