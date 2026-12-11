@@ -9,7 +9,6 @@ import {
   Clock,
   Github,
 } from "lucide-react";
-import { CommentThread } from "~/components/comment-thread";
 import { Button } from "~/components/ui/button";
 import { Card, CardContent } from "~/components/ui/card";
 import { YouTubePlayer } from "~/components/youtube-player";
@@ -17,7 +16,7 @@ import { LessonProgressStatus } from "~/db/schema";
 import { formatDuration } from "~/lib/utils";
 import { CurriculumSidebar } from "./curriculum-sidebar";
 import { LessonBreadcrumb } from "./lesson-breadcrumb";
-import { LessonNote } from "./lesson-note";
+import { LessonPanel } from "./lesson-panel";
 import { QuizSection } from "./quiz-section";
 import type { FullLessonData } from "./types";
 
@@ -156,9 +155,6 @@ export function FullLesson({ data }: { data: FullLessonData }) {
             />
           )}
 
-          {/* Note — under the video, so the Student can write while they watch */}
-          {currentUserId && <LessonNote note={note} />}
-
           {/* Lesson Content */}
           {contentHtml && (
             <div
@@ -233,13 +229,13 @@ export function FullLesson({ data }: { data: FullLessonData }) {
             </div>
           )}
 
-          {/* Questions & Discussion — confidential to people with access */}
-          <CommentThread
+          {/* Questions and Notes — confidential to people with access */}
+          <LessonPanel
             comments={comments}
             currentUserId={currentUserId}
             canModerate={canModerate}
-            canPost
             instructorName={instructorName}
+            note={note}
           />
 
           {/* Prev/Next Navigation */}
