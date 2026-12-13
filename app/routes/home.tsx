@@ -11,14 +11,16 @@ import {
 import { CourseStatus } from "~/db/schema";
 import {
   BookOpen,
-  GraduationCap,
-  Users,
+  ListChecks,
+  ChartLine,
   ArrowRight,
   User,
   Moon,
   Sun,
 } from "lucide-react";
 import { CourseImage } from "~/components/course-image";
+import { heroActions, catalogueSummary } from "~/modules/landing";
+import { landing } from "~/modules/landing/index.server";
 import { DevUI } from "~/components/dev-ui";
 import { getCurrentUserId, getDevCountry } from "~/lib/session";
 import { getCountryTierInfo, COUNTRIES } from "~/lib/ppp";
@@ -32,10 +34,6 @@ function getAllUsers() {
 
 function getUserById(id: number) {
   return db.select().from(users).where(eq(users.id, id)).get();
-}
-
-function getAllCategories() {
-  return db.select().from(categories).orderBy(categories.name).all();
 }
 
 function buildCourseQuery(
@@ -117,6 +115,24 @@ function getLessonCountForCourse(courseId: number) {
   return count?.count ?? 0;
 }
 
+const benefits = [
+  {
+    icon: BookOpen,
+    title: "Structured courses",
+    body: "Modules and lessons in order, so you always know what comes next.",
+  },
+  {
+    icon: ChartLine,
+    title: "Track your progress",
+    body: "Pick up where you left off and see how far you have come.",
+  },
+  {
+    icon: ListChecks,
+    title: "Check what you learned",
+    body: "Lesson quizzes show what has stuck.",
+  },
+];
+
 export function meta() {
   return [
     { title: "Cadence — Learn at your own pace" },
@@ -134,14 +150,13 @@ export async function loader({ request }: Route.LoaderArgs) {
     null,
     CourseStatus.Published,
     "newest",
-    50,
+    3,
     0
   );
-  const featured = courses.slice(0, 3).map((course) => ({
+  const featured = courses.map((course) => ({
     ...course,
     lessonCount: getLessonCountForCourse(course.id),
   }));
-  const categories = getAllCategories();
   const users = getAllUsers();
   const currentUserId = await getCurrentUserId(request);
   const currentUser = currentUserId ? getUserById(currentUserId) : null;
@@ -150,8 +165,7 @@ export async function loader({ request }: Route.LoaderArgs) {
 
   return {
     featuredCourses: featured,
-    totalCourses: courses.length,
-    totalCategories: categories.length,
+    catalogueSize: landing.catalogueSize(),
     users: users.map((u) => ({ id: u.id, name: u.name, role: u.role })),
     currentUser: currentUser
       ? { id: currentUser.id, name: currentUser.name, role: currentUser.role }
@@ -165,8 +179,7 @@ export async function loader({ request }: Route.LoaderArgs) {
 export default function Home({ loaderData }: Route.ComponentProps) {
   const {
     featuredCourses,
-    totalCourses,
-    totalCategories,
+    catalogueSize,
     users,
     currentUser,
     devCountry,
@@ -174,6 +187,9 @@ export default function Home({ loaderData }: Route.ComponentProps) {
     countries,
   } = loaderData;
   const [isDark, setIsDark] = useState(false);
+  const actions = heroActions(currentUser);
+  const summary = catalogueSummary(catalogueSize);
+  const spotlight = featuredCourses[0];
 
   useEffect(() => {
     setIsDark(document.documentElement.classList.contains("dark"));
@@ -234,52 +250,85 @@ export default function Home({ loaderData }: Route.ComponentProps) {
         </div>
       </header>
 
-      <section className="mx-auto max-w-6xl px-6 py-24 text-center">
-        <h1 className="text-5xl font-bold tracking-tight sm:text-6xl">
-          Learn to code,
-          <br />
-          <span className="text-muted-foreground">at your own pace</span>
-        </h1>
-        <p className="mx-auto mt-6 max-w-2xl text-lg text-muted-foreground">
-          Structured courses built by experienced instructors. Track your
-          progress, take quizzes, and build real-world skills.
-        </p>
-        <div className="mt-10 flex items-center justify-center gap-4">
-          <Button asChild size="lg">
-            <Link to="/courses">
-              Browse Courses
-              <ArrowRight className="ml-2 size-4" />
-            </Link>
-          </Button>
+      <section className="mx-auto grid max-w-6xl items-center gap-12 px-6 py-20 lg:grid-cols-[3fr_2fr] lg:py-28">
+        <div>
+          <p className="text-sm font-semibold uppercase tracking-widest text-primary">
+            Self-paced courses for developers
+          </p>
+          <h1 className="mt-4 text-5xl font-bold tracking-tight sm:text-6xl">
+            Learn to code,
+            <br />
+            <span className="text-muted-foreground">at your own pace</span>
+          </h1>
+          <p className="mt-6 max-w-xl text-lg text-muted-foreground">
+            Structured courses built by experienced instructors. Track your
+            progress, take quizzes, and build real-world skills.
+          </p>
+          <div className="mt-10 flex flex-wrap items-center gap-4">
+            {actions.map((action) => (
+              <Button
+                key={action.to}
+                asChild
+                size="lg"
+                variant={action.emphasis === "primary" ? "default" : "outline"}
+              >
+                <Link to={action.to}>
+                  {action.label}
+                  {action.emphasis === "primary" && (
+                    <ArrowRight className="ml-2 size-4" />
+                  )}
+                </Link>
+              </Button>
+            ))}
+          </div>
+          {summary && (
+            <p className="mt-6 text-sm text-muted-foreground">{summary}</p>
+          )}
         </div>
+        {spotlight && (
+          <Link
+            to={`/courses/${spotlight.slug}`}
+            className="group hidden lg:block"
+          >
+            <Card className="overflow-hidden pt-0 shadow-lg transition-shadow group-hover:shadow-xl">
+              <CourseImage
+                src={spotlight.coverImageUrl}
+                alt={spotlight.title}
+                className="aspect-video w-full object-cover"
+              />
+              <CardHeader>
+                <p className="text-xs font-semibold uppercase tracking-widest text-primary">
+                  Newest course
+                </p>
+                <h2 className="text-lg font-semibold leading-snug group-hover:text-primary">
+                  {spotlight.title}
+                </h2>
+              </CardHeader>
+              <CardFooter className="text-xs text-muted-foreground">
+                <span className="flex items-center gap-1">
+                  <User className="size-3" />
+                  {spotlight.instructorName ?? "Instructor"}
+                </span>
+              </CardFooter>
+            </Card>
+          </Link>
+        )}
       </section>
 
       <section className="border-y border-border bg-muted/50 py-16">
-        <div className="mx-auto grid max-w-6xl grid-cols-1 gap-8 px-6 sm:grid-cols-3">
-          <div className="text-center">
-            <div className="mx-auto mb-3 flex size-12 items-center justify-center rounded-lg bg-primary/10">
-              <BookOpen className="size-6 text-primary" />
-            </div>
-            <p className="text-2xl font-bold">{totalCourses}</p>
-            <p className="text-sm text-muted-foreground">Available Courses</p>
-          </div>
-          <div className="text-center">
-            <div className="mx-auto mb-3 flex size-12 items-center justify-center rounded-lg bg-primary/10">
-              <GraduationCap className="size-6 text-primary" />
-            </div>
-            <p className="text-2xl font-bold">{totalCategories}</p>
-            <p className="text-sm text-muted-foreground">Categories</p>
-          </div>
-          <div className="text-center">
-            <div className="mx-auto mb-3 flex size-12 items-center justify-center rounded-lg bg-primary/10">
-              <Users className="size-6 text-primary" />
-            </div>
-            <p className="text-2xl font-bold">Self-paced</p>
-            <p className="text-sm text-muted-foreground">
-              Learn on your schedule
-            </p>
-          </div>
-        </div>
+        <ul className="mx-auto grid max-w-6xl grid-cols-1 gap-10 px-6 sm:grid-cols-3">
+          {benefits.map(({ icon: Icon, title, body }) => (
+            <li key={title} className="flex gap-4">
+              <div className="flex size-12 shrink-0 items-center justify-center rounded-lg bg-primary/10">
+                <Icon className="size-6 text-primary" />
+              </div>
+              <div>
+                <p className="font-semibold">{title}</p>
+                <p className="mt-1 text-sm text-muted-foreground">{body}</p>
+              </div>
+            </li>
+          ))}
+        </ul>
       </section>
 
       {featuredCourses.length > 0 && (
@@ -290,7 +339,7 @@ export default function Home({ loaderData }: Route.ComponentProps) {
                 Featured Courses
               </h2>
               <p className="mt-2 text-muted-foreground">
-                Start learning with our most popular courses
+                Start learning with our newest courses
               </p>
             </div>
             <Button asChild variant="outline">
@@ -340,9 +389,25 @@ export default function Home({ loaderData }: Route.ComponentProps) {
         </section>
       )}
 
-      <footer className="border-t border-border py-8">
-        <div className="mx-auto max-w-6xl px-6 text-center text-sm text-muted-foreground">
-          Cadence
+      <footer className="border-t border-border py-10">
+        <div className="mx-auto flex max-w-6xl flex-col gap-6 px-6 sm:flex-row sm:items-start sm:justify-between">
+          <div>
+            <p className="font-bold tracking-tight">Cadence</p>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Learn to code, at your own pace.
+            </p>
+          </div>
+          <nav className="flex gap-6 text-sm text-muted-foreground">
+            {actions.map((action) => (
+              <Link
+                key={action.to}
+                to={action.to}
+                className="transition-colors hover:text-foreground"
+              >
+                {action.label}
+              </Link>
+            ))}
+          </nav>
         </div>
       </footer>
 
