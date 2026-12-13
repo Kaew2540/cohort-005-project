@@ -229,7 +229,7 @@ export function FullLesson({ data }: { data: FullLessonData }) {
             </div>
           )}
 
-          {/* Questions and Notes — confidential to people with access */}
+          {/* Shown only to people with access: the thread and notes are confidential */}
           <LessonPanel
             comments={comments}
             currentUserId={currentUserId}
