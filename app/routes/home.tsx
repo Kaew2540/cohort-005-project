@@ -20,6 +20,7 @@ import {
 } from "lucide-react";
 import { CourseImage } from "~/components/course-image";
 import { heroActions, catalogueSummary } from "~/modules/landing";
+import { landing } from "~/modules/landing/index.server";
 import { DevUI } from "~/components/dev-ui";
 import { getCurrentUserId, getDevCountry } from "~/lib/session";
 import { getCountryTierInfo, COUNTRIES } from "~/lib/ppp";
@@ -33,10 +34,6 @@ function getAllUsers() {
 
 function getUserById(id: number) {
   return db.select().from(users).where(eq(users.id, id)).get();
-}
-
-function getAllCategories() {
-  return db.select().from(categories).orderBy(categories.name).all();
 }
 
 function buildCourseQuery(
@@ -153,14 +150,13 @@ export async function loader({ request }: Route.LoaderArgs) {
     null,
     CourseStatus.Published,
     "newest",
-    50,
+    3,
     0
   );
-  const featured = courses.slice(0, 3).map((course) => ({
+  const featured = courses.map((course) => ({
     ...course,
     lessonCount: getLessonCountForCourse(course.id),
   }));
-  const categories = getAllCategories();
   const users = getAllUsers();
   const currentUserId = await getCurrentUserId(request);
   const currentUser = currentUserId ? getUserById(currentUserId) : null;
@@ -169,8 +165,7 @@ export async function loader({ request }: Route.LoaderArgs) {
 
   return {
     featuredCourses: featured,
-    totalCourses: courses.length,
-    totalCategories: categories.length,
+    catalogueSize: landing.catalogueSize(),
     users: users.map((u) => ({ id: u.id, name: u.name, role: u.role })),
     currentUser: currentUser
       ? { id: currentUser.id, name: currentUser.name, role: currentUser.role }
@@ -184,8 +179,7 @@ export async function loader({ request }: Route.LoaderArgs) {
 export default function Home({ loaderData }: Route.ComponentProps) {
   const {
     featuredCourses,
-    totalCourses,
-    totalCategories,
+    catalogueSize,
     users,
     currentUser,
     devCountry,
@@ -194,7 +188,7 @@ export default function Home({ loaderData }: Route.ComponentProps) {
   } = loaderData;
   const [isDark, setIsDark] = useState(false);
   const actions = heroActions(currentUser);
-  const summary = catalogueSummary({ totalCourses, totalCategories });
+  const summary = catalogueSummary(catalogueSize);
   const spotlight = featuredCourses[0];
 
   useEffect(() => {
