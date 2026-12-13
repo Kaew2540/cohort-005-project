@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { lessonPanelTabs } from "../panel";
+import { countDiscussionQuestions, lessonPanelTabs } from "../panel";
 
 describe("lessonPanelTabs", () => {
-  it("gives a signed-in viewer questions first, then their notes", () => {
+  it("gives a signed-in Person questions first, then their notes", () => {
     expect(lessonPanelTabs({ questionCount: 0, signedIn: true })).toEqual([
       { value: "questions", label: "Questions" },
       { value: "notes", label: "Your notes" },
@@ -23,5 +23,30 @@ describe("lessonPanelTabs", () => {
     expect(lessonPanelTabs({ questionCount: 2, signedIn: false })).toEqual([
       { value: "questions", label: "Questions (2)" },
     ]);
+  });
+});
+
+describe("countDiscussionQuestions", () => {
+  const entry = (deleted: boolean, isInstructor: boolean) => ({
+    deleted,
+    author: { isInstructor },
+  });
+
+  it("counts top-level comments by Students", () => {
+    expect(
+      countDiscussionQuestions([entry(false, false), entry(false, false)])
+    ).toBe(2);
+  });
+
+  it("leaves out the Instructor's own comments", () => {
+    expect(
+      countDiscussionQuestions([entry(false, false), entry(false, true)])
+    ).toBe(1);
+  });
+
+  it("leaves out deleted questions kept for their replies", () => {
+    expect(
+      countDiscussionQuestions([entry(false, false), entry(true, false)])
+    ).toBe(1);
   });
 });

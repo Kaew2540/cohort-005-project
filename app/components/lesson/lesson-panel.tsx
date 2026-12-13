@@ -7,6 +7,7 @@ import {
 import { Card, CardContent } from "~/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "~/components/ui/tabs";
 import {
+  countDiscussionQuestions,
   lessonPanelTabs,
   type LessonPanelTab,
   type LessonPanelTabSpec,
@@ -54,7 +55,7 @@ function KeptTabContent({
   );
 }
 
-/** Questions and the viewer's own notes, as two tabs of one card. */
+/** Discussion Questions and the Person's own notes, as tabs of one card. */
 export function LessonPanel({
   comments,
   currentUserId,
@@ -69,29 +70,34 @@ export function LessonPanel({
   note: FullLessonData["note"];
 }) {
   const tabs = lessonPanelTabs({
-    questionCount: comments.length,
+    questionCount: countDiscussionQuestions(comments),
     signedIn: currentUserId !== null,
   });
+
+  const contents: Record<LessonPanelTab, ReactNode> = {
+    questions: (
+      <CommentThread
+        comments={comments}
+        currentUserId={currentUserId}
+        canModerate={canModerate}
+        canPost
+        instructorName={instructorName}
+      />
+    ),
+    notes: <LessonNote note={note} />,
+  };
 
   return (
     <Card className="mb-8">
       <CardContent>
+        <h2 className="sr-only">Discussion and notes</h2>
         <Tabs defaultValue={tabs[0].value} className="gap-4">
           <PanelTabList tabs={tabs} />
-          <KeptTabContent value="questions">
-            <CommentThread
-              comments={comments}
-              currentUserId={currentUserId}
-              canModerate={canModerate}
-              canPost
-              instructorName={instructorName}
-            />
-          </KeptTabContent>
-          {currentUserId !== null && (
-            <KeptTabContent value="notes">
-              <LessonNote note={note} />
+          {tabs.map((tab) => (
+            <KeptTabContent key={tab.value} value={tab.value}>
+              {contents[tab.value]}
             </KeptTabContent>
-          )}
+          ))}
         </Tabs>
       </CardContent>
     </Card>

@@ -1,4 +1,5 @@
 export {
+  countDiscussionQuestions,
   lessonPanelTabs,
   type LessonPanelTab,
   type LessonPanelTabSpec,
