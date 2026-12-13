@@ -9,16 +9,13 @@ export type CatalogueSize = { totalCourses: number; totalCategories: number };
 
 /** Published courses, and the categories that hold at least one of them. */
 export function catalogueSize(database: Db): CatalogueSize {
-  const row = database
+  // An aggregate with no GROUP BY always returns exactly one row.
+  return database
     .select({
       totalCourses: count(),
       totalCategories: countDistinct(courses.categoryId),
     })
     .from(courses)
     .where(eq(courses.status, CourseStatus.Published))
-    .get();
-  return {
-    totalCourses: row?.totalCourses ?? 0,
-    totalCategories: row?.totalCategories ?? 0,
-  };
+    .get() as CatalogueSize;
 }
