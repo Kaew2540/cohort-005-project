@@ -119,7 +119,7 @@ const benefits = [
   {
     icon: BookOpen,
     title: "Structured courses",
-    body: "Modules and lessons in order, written by working instructors.",
+    body: "Modules and lessons in order, so you always know what comes next.",
   },
   {
     icon: ChartLine,
@@ -129,7 +129,7 @@ const benefits = [
   {
     icon: ListChecks,
     title: "Check what you learned",
-    body: "Quizzes at the end of lessons show what has stuck.",
+    body: "Lesson quizzes show what has stuck.",
   },
 ];
 
@@ -298,7 +298,7 @@ export default function Home({ loaderData }: Route.ComponentProps) {
               />
               <CardHeader>
                 <p className="text-xs font-semibold uppercase tracking-widest text-primary">
-                  New course
+                  Newest course
                 </p>
                 <h2 className="text-lg font-semibold leading-snug group-hover:text-primary">
                   {spotlight.title}
