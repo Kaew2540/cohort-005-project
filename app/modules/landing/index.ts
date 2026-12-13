@@ -2,14 +2,14 @@ import {
   actionsFor,
   summarise,
   type HeroAction,
-  type Viewer,
+  type MaybePerson,
 } from "./lib/hero";
 
 export type { HeroAction };
 
-/** The calls to action in the landing page hero, for whoever is looking. */
-export function heroActions(viewer: Viewer): HeroAction[] {
-  return actionsFor(viewer);
+/** The calls to action in the landing page hero: sign up, or, for a signed-in Person, the dashboard. */
+export function heroActions(person: MaybePerson): HeroAction[] {
+  return actionsFor(person);
 }
 
 /** A one-line size of the catalogue, or null when there is nothing to show. */

@@ -4,7 +4,8 @@ export type HeroAction = {
   emphasis: "primary" | "secondary";
 };
 
-export type Viewer = { id: number } | null;
+/** A signed-in Person, or null for someone who is not signed in. */
+export type MaybePerson = { id: number } | null;
 
 const browse: HeroAction = {
   label: "Browse courses",
@@ -12,8 +13,8 @@ const browse: HeroAction = {
   emphasis: "primary",
 };
 
-export function actionsFor(viewer: Viewer): HeroAction[] {
-  const next: HeroAction = viewer
+export function actionsFor(person: MaybePerson): HeroAction[] {
+  const next: HeroAction = person
     ? { label: "Go to your dashboard", to: "/dashboard", emphasis: "secondary" }
     : { label: "Create a free account", to: "/signup", emphasis: "secondary" };
   return [browse, next];
