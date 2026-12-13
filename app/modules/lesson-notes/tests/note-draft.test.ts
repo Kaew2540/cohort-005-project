@@ -33,6 +33,19 @@ describe("describeNoteDraft", () => {
     expect(draft.canSave).toBe(false);
   });
 
+  it("treats surrounding whitespace as unchanged, as the save action trims it", () => {
+    const draft = describeNoteDraft("hello \n", "hello", 10);
+    expect(draft.dirty).toBe(false);
+    expect(draft.canSave).toBe(false);
+  });
+
+  it("does not count surrounding whitespace toward the limit", () => {
+    const draft = describeNoteDraft(`  ${"a".repeat(10)}  `, null, 10);
+    expect(draft.length).toBe(10);
+    expect(draft.tooLong).toBe(false);
+    expect(draft.canSave).toBe(true);
+  });
+
   it("allows a draft exactly at the limit", () => {
     const draft = describeNoteDraft("a".repeat(10), null, 10);
     expect(draft.tooLong).toBe(false);
